@@ -1,0 +1,59 @@
+🚀 Excited to share my latest project from CS2006: Operating Systems!
+
+I recently completed a Multi-Core Neural Network Simulation that demonstrates advanced OS concepts in action. Here's what makes this project special:
+
+🧠 **Architecture:**
+• Each neural network layer runs as a separate process (using fork())
+• Each neuron within a layer executes as an independent thread
+• Leverages multi-core parallelism for concurrent computation
+
+🔧 **Key Technical Implementations:**
+✅ Inter-Process Communication (IPC) via Named Pipes (FIFOs)
+✅ Thread synchronization using mutexes for race condition prevention
+✅ Dynamic process/thread creation based on user input
+✅ Forward and backward pass simulation with proper data flow
+✅ Complete resource lifecycle management (pipe cleanup, file descriptor handling)
+
+💻 **Technologies Used:**
+• C++ with POSIX system calls
+• Linux/Ubuntu environment
+• Process management (fork(), waitpid())
+• Thread management (std::thread, pthread)
+• Named pipes (mkfifo(), read(), write())
+• Flask (Python) - RESTful API backend
+• React - Interactive frontend framework
+• Real-time program execution and output visualization
+
+🌐 **Interactive Web Interface:**
+Built a comprehensive full-stack application with Flask backend and React frontend that provides:
+• Live program execution with dynamic input configuration
+• Real-time output visualization and monitoring
+• Interactive rubric verification system
+• Code viewer with syntax highlighting
+• Architecture diagrams and data flow visualization
+• Input file editor with dynamic generation
+
+🎯 **Highlights:**
+The project features a fully dynamic architecture - users can configure any number of hidden layers and neurons at runtime. All processes communicate seamlessly through IPC, and threads execute concurrently across CPU cores, maximizing computational efficiency.
+
+The Flask backend handles program execution, output parsing, and automated rubric checking, while the frontend provides an intuitive interface for testing, visualization, and demonstration of all OS concepts in action.
+
+📊 **Additional Features:**
+• Comprehensive project report in LaTeX format
+• Automated rubric verification system
+• Support for dynamic input file generation
+• Thread-safe file I/O operations
+• Complete resource cleanup and error handling
+• Cross-platform compatibility (Linux/Ubuntu)
+
+This project deepened my understanding of:
+• Process vs Thread architecture
+• Inter-process communication mechanisms
+• Concurrency control and synchronization
+• Resource management in multi-process systems
+• Backend API development with Flask
+• React frontend development and state management
+• Full-stack integration and real-time system monitoring
+
+#OperatingSystems #SystemsProgramming #CPlusPlus #Python #Flask #React #Linux #MultiThreading #IPC #NeuralNetworks #ComputerScience #SoftwareEngineering #WebDevelopment #FullStackDevelopment #FASTNUCES
+

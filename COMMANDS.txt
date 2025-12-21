@@ -1,0 +1,114 @@
+================================================================================
+                    QUICK COMMAND REFERENCE
+         Multi-Core Neural Network Simulation Project
+================================================================================
+
+================================================================================
+BASIC COMMANDS TO RUN PROJECT
+================================================================================
+
+1. Navigate to project directory:
+   cd /path/to/project
+   (or: cd ~/Desktop/project)
+
+2. Clean previous builds (optional but recommended):
+   make clean
+
+3. Compile the project:
+   make
+
+4. Run the program:
+   ./neural_network
+
+5. When prompted, enter:
+   - Number of hidden layers: [e.g., 2]
+   - Number of neurons in each hidden/output layer: [e.g., 8]
+
+6. View output:
+   cat output.txt
+   (or open output.txt in any text editor)
+
+================================================================================
+COMPLETE EXAMPLE SESSION
+================================================================================
+
+cd ~/Desktop/project
+make clean
+make
+./neural_network
+
+# Enter when prompted:
+# Number of hidden layers: 2
+# Number of neurons: 8
+
+cat output.txt
+
+================================================================================
+TROUBLESHOOTING COMMANDS
+================================================================================
+
+If compilation fails:
+   g++ --version                    # Check GCC version
+   sudo apt-get install g++         # Install GCC if missing
+   sudo apt-get install make        # Install Make if missing
+
+If "Permission denied" error:
+   chmod +x neural_network
+   ./neural_network
+
+If "File exists" error for FIFOs:
+   rm -f /tmp/nn_forward_* /tmp/nn_backward_*
+   ./neural_network
+
+If input.txt not found:
+   ls -l input.txt                  # Check if file exists
+   # Make sure input.txt is in same directory as executable
+
+================================================================================
+VERIFICATION COMMANDS
+================================================================================
+
+Check if executable exists:
+   ls -l neural_network
+
+Check if input file exists:
+   ls -l input.txt
+
+Check compilation output:
+   make clean && make
+
+View output file:
+   cat output.txt
+   less output.txt                  # Scrollable view
+   nano output.txt                  # Edit/view in nano
+   gedit output.txt                 # Open in text editor
+
+================================================================================
+KILL ANY PROCESS ON PORT 5000 (Flask) THEN RUN FRONTEND
+===============================================================================
+
+# Find processes using port 5000:
+sudo lsof -i :5000
+
+# Kill by PID (replace <PID>):
+sudo kill -9 <PID>
+
+# Or one-liner to kill all on port 5000:
+sudo lsof -t -i :5000 | xargs -r sudo kill -9
+
+# Start Flask frontend (from project root):
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python app.py
+
+===============================================================================
+ONE-LINER (Copy & Paste)
+================================================================================
+
+make clean && make && ./neural_network
+
+================================================================================
+END OF COMMANDS
+================================================================================
+

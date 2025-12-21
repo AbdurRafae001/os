@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Simulation - Live Frontend</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🧠 Multi-Core Neural Network Simulation</h1>
+            <p>CS2006: Operating Systems (Fall 2025) - Live Interactive Frontend</p>
+            <div class="status-bar">
+                <span id="connection-status" class="status-indicator">●</span>
+                <span id="connection-text">Connected</span>
+            </div>
+        </header>
+
+        <nav class="nav-tabs">
+            <button class="nav-tab active" onclick="showTab('run')">▶️ Run Program</button>
+            <button class="nav-tab" onclick="showTab('output')">📤 Live Output</button>
+            <button class="nav-tab" onclick="showTab('code')">💻 View Code</button>
+            <button class="nav-tab" onclick="showTab('input')">📝 Edit Input</button>
+            <button class="nav-tab" onclick="showTab('architecture')">🏗️ Architecture</button>
+        </nav>
+
+        <div class="content">
+            <!-- Run Program Tab -->
+            <div id="run" class="tab-content active">
+                <div class="section">
+                    <h2>▶️ Run Neural Network Program</h2>
+                    <div class="run-controls">
+                        <div class="input-group">
+                            <label for="num-layers">Number of Hidden Layers:</label>
+                            <input type="number" id="num-layers" value="2" min="1" max="10">
+                        </div>
+                        <div class="input-group">
+                            <label for="num-neurons">Number of Neurons per Layer:</label>
+                            <input type="number" id="num-neurons" value="8" min="1" max="20">
+                        </div>
+                        <button class="btn btn-primary" onclick="runProgram()">
+                            <span id="run-btn-text">🚀 Run Program</span>
+                        </button>
+                        <button id="check-rubric-btn" class="btn btn-success" onclick="checkRubric()" style="display: none;">
+                            ✅ Check Rubric Status
+                        </button>
+                    </div>
+                    <div id="run-status" class="status-box"></div>
+                    <div id="rubric-results" class="rubric-results" style="display: none;"></div>
+                </div>
+            </div>
+
+            <!-- Live Output Tab -->
+            <div id="output" class="tab-content">
+                <div class="section">
+                    <h2>📤 Program Output</h2>
+                    <div class="output-controls">
+                        <button class="btn btn-secondary" onclick="refreshOutput()">🔄 Refresh</button>
+                        <button class="btn btn-secondary" onclick="clearOutput()">🗑️ Clear</button>
+                        <button class="btn btn-secondary" onclick="downloadOutput()">💾 Download</button>
+                    </div>
+                    <div id="output-display" class="output-display">
+                        <p class="placeholder">No output yet. Run the program to see results.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View Code Tab -->
+            <div id="code" class="tab-content">
+                <div class="section">
+                    <h2>💻 Source Code Viewer</h2>
+                    <div class="code-selector">
+                        <select id="code-file-select" onchange="loadCodeFile()">
+                            <option value="">Select a file...</option>
+                            <option value="main.cpp">main.cpp</option>
+                            <option value="input_layer.cpp">input_layer.cpp</option>
+                            <option value="hidden_layer.cpp">hidden_layer.cpp</option>
+                            <option value="output_layer.cpp">output_layer.cpp</option>
+                            <option value="utils.cpp">utils.cpp</option>
+                            <option value="neural_network.h">neural_network.h</option>
+                            <option value="Makefile">Makefile</option>
+                        </select>
+                        <button class="btn btn-secondary" onclick="loadCodeFile()">📖 Load</button>
+                    </div>
+                    <div id="code-display" class="code-display">
+                        <p class="placeholder">Select a file to view its code.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Edit Input Tab -->
+            <div id="input" class="tab-content">
+                <div class="section">
+                    <h2>📝 Edit input.txt</h2>
+                    <div class="input-controls">
+                        <button class="btn btn-primary" onclick="loadInputFile()">📖 Load Current</button>
+                        <button class="btn btn-success" onclick="saveInputFile()">💾 Save</button>
+                        <button class="btn btn-secondary" onclick="resetInputFile()">🔄 Reset to Default</button>
+                        <button class="btn btn-info" onclick="generateInputFile()" style="background: #17a2b8;">🎲 Generate for Current Config</button>
+                    </div>
+                    <div class="input-info" style="background: #e7f3ff; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #2196F3;">
+                        <strong>ℹ️ Input Format for Current Configuration:</strong><br>
+                        <small>
+                            For <span id="input-config-layers">2</span> hidden layer(s) and <span id="input-config-neurons">8</span> neurons:<br>
+                            • 2 input values<br>
+                            • 2 × <span id="input-config-neurons-2">8</span> = <span id="input-config-input-weights">16</span> input layer weights<br>
+                            • <span id="input-config-layers-2">2</span> × <span id="input-config-neurons-3">8</span> × <span id="input-config-neurons-4">8</span> = <span id="input-config-hidden-weights">128</span> hidden layer weights<br>
+                            • <span id="input-config-neurons-5">8</span> × <span id="input-config-neurons-6">8</span> = <span id="input-config-output-weights">64</span> output layer weights<br>
+                            <strong>Total: <span id="input-config-total">210</span> values</strong>
+                        </small>
+                    </div>
+                    <textarea id="input-editor" class="input-editor" placeholder="Loading input.txt..."></textarea>
+                    <div id="input-status" class="status-box"></div>
+                </div>
+            </div>
+
+            <!-- Architecture Tab -->
+            <div id="architecture" class="tab-content">
+                <div class="section">
+                    <h2>🏗️ System Architecture</h2>
+                    
+                    <!-- Neural Network Architecture Diagram -->
+                    <div class="architecture-section">
+                        <h3>📊 Neural Network Structure</h3>
+                        <div class="nn-diagram">
+                            <div class="nn-layer input-layer">
+                                <div class="layer-label">Input Layer</div>
+                                <div class="process-box process-1">PROCESS-1</div>
+                                <div class="neurons-container">
+                                    <div class="neuron thread-box">T1<br>Input 1</div>
+                                    <div class="neuron thread-box">T2<br>Input 2</div>
+                                    <div class="neuron thread-box">...</div>
+                                </div>
+                                <div class="layer-note">2 Neurons (Fixed)</div>
+                            </div>
+                            
+                            <div class="arrow-large">→</div>
+                            
+                            <div class="nn-layer hidden-layer">
+                                <div class="layer-label">Hidden Layers</div>
+                                <div class="process-box process-2">PROCESS-2</div>
+                                <div class="neurons-container">
+                                    <div class="neuron thread-box">T1</div>
+                                    <div class="neuron thread-box">T2</div>
+                                    <div class="neuron thread-box">...</div>
+                                    <div class="neuron thread-box" id="arch-h1-neurons">TN</div>
+                                </div>
+                                <div class="layer-note" id="arch-h1-note">N Neurons (Dynamic)</div>
+                            </div>
+                            
+                            <div class="arrow-large">→</div>
+                            
+                            <div class="nn-layer hidden-layer">
+                                <div class="layer-label">Hidden Layer 2</div>
+                                <div class="process-box process-3">PROCESS-3</div>
+                                <div class="neurons-container">
+                                    <div class="neuron thread-box">T1</div>
+                                    <div class="neuron thread-box">T2</div>
+                                    <div class="neuron thread-box">...</div>
+                                    <div class="neuron thread-box" id="arch-h2-neurons">TN</div>
+                                </div>
+                                <div class="layer-note" id="arch-h2-note">N Neurons (Dynamic)</div>
+                            </div>
+                            
+                            <div class="arrow-large">→</div>
+                            
+                            <div class="nn-layer output-layer">
+                                <div class="layer-label">Output Layer</div>
+                                <div class="process-box process-4">PROCESS-4</div>
+                                <div class="neurons-container">
+                                    <div class="neuron thread-box">T1</div>
+                                    <div class="neuron thread-box">T2</div>
+                                    <div class="neuron thread-box">...</div>
+                                    <div class="neuron thread-box" id="arch-out-neurons">TN</div>
+                                </div>
+                                <div class="layer-note" id="arch-out-note">N Neurons (Dynamic)</div>
+                            </div>
+                        </div>
+                        
+                        <div class="architecture-legend">
+                            <div class="legend-item">
+                                <div class="legend-box process-box"></div>
+                                <span>Process (fork)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-box thread-box"></div>
+                                <span>Thread (std::thread)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-arrow">→</div>
+                                <span>IPC via Named Pipes (FIFOs)</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Formulas Section -->
+                    <div class="formulas-section">
+                        <h3>📐 Mathematical Formulas</h3>
+                        <div class="formula-card">
+                            <div class="formula-title">Weighted Sum Computation</div>
+                            <div class="formula-content">
+                                <code>neuron_output = Σ(input_i × weight_i) for all inputs i</code>
+                            </div>
+                            <div class="formula-where">
+                                <strong>where:</strong><br>
+                                • n = number of inputs to the neuron<br>
+                                • input_i = input from previous layer<br>
+                                • weight_i = corresponding weight from file
+                            </div>
+                        </div>
+                        
+                        <div class="formula-card">
+                            <div class="formula-title">Output Layer Functions</div>
+                            <div class="formula-content">
+                                <code>f(x₁) = (output² + output + 1) / 2</code><br>
+                                <code>f(x₂) = (output² - output) / 2</code>
+                            </div>
+                            <div class="formula-where">
+                                <strong>where:</strong><br>
+                                • output = aggregated sum of all neuron outputs<br>
+                                • f(x₁) and f(x₂) are sent backward through the network
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Data Flow Section -->
+                    <div class="dataflow-section">
+                        <h3>🔄 Data Flow</h3>
+                        <div class="dataflow-diagram">
+                            <div class="flow-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <strong>Forward Pass 1</strong><br>
+                                    Input → Hidden Layers → Output
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <strong>Backward Pass</strong><br>
+                                    Output computes f(x₁), f(x₂)<br>
+                                    Sends backward via pipes
+                                </div>
+                            </div>
+                            <div class="flow-arrow">→</div>
+                            <div class="flow-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <strong>Forward Pass 2</strong><br>
+                                    Uses f(x₁), f(x₂) as new inputs<br>
+                                    Complete forward pass again
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dataflow-note">
+                            All output values, including those from both forward passes and the computed f(x₁) and f(x₂), are written to output.txt
+                        </div>
+                    </div>
+                    
+                    <div class="info-grid">
+                        <div class="info-card">
+                            <h4>Process Creation</h4>
+                            <p>Each layer = separate process using <code>fork()</code></p>
+                        </div>
+                        <div class="info-card">
+                            <h4>Thread Creation</h4>
+                            <p>Each neuron = separate thread using <code>std::thread</code></p>
+                        </div>
+                        <div class="info-card">
+                            <h4>IPC</h4>
+                            <p>Named pipes (FIFOs) using <code>mkfifo()</code></p>
+                        </div>
+                        <div class="info-card">
+                            <h4>Synchronization</h4>
+                            <p>Mutex with <code>lock_guard</code> for thread safety</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
+

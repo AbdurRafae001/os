@@ -1,0 +1,1560 @@
+================================================================================
+                    VIVA QUESTIONS & ANSWERS
+         Multi-Core Neural Network Simulation Project
+         Based on Project Rubric - CS2006 Operating Systems
+================================================================================
+
+================================================================================
+SECTION 1: UNDERSTANDING OF PROBLEM & QnA (Viva) - 50 Marks
+================================================================================
+
+Q1: Explain the process/thread mapping for layers and neurons in your project.
+
+ANSWER:
+In our implementation, we have a clear mapping:
+- Each LAYER is implemented as a separate PROCESS using fork()
+- Each NEURON within a layer is implemented as a separate THREAD using std::thread
+
+Specifically:
+- Input Layer: 1 process (forked from main), containing 2 threads (2 neurons)
+- Hidden Layers: Each hidden layer is 1 separate process, each containing N threads (N = number of neurons)
+- Output Layer: 1 process, containing N threads (N = number of neurons)
+
+This mapping is visible in:
+- main.cpp: Uses fork() to create separate processes for each layer
+- input_layer.cpp, hidden_layer.cpp, output_layer.cpp: Each uses std::thread to create threads for neurons
+
+Example from main.cpp (lines 95-112):
+    pid_t input_pid = fork();
+    if (input_pid == 0) {
+        inputLayerProcess(...);  // This runs as separate process
+    }
+
+Example from input_layer.cpp (lines 78-86):
+    vector<thread> threads;
+    for (int i = 0; i < 2; i++) {
+        threads.emplace_back(neuronThread, i, weights[i]);  // Creates thread per neuron
+    }
+
+================================================================================
+
+Q2: What are the benefits of multi-core parallelism in this neural network simulation?
+
+ANSWER:
+Multi-core parallelism provides several key benefits:
+
+1. CONCURRENT EXECUTION: Multiple threads (neurons) can execute simultaneously on different CPU cores, significantly reducing computation time. Instead of processing neurons sequentially, all neurons in a layer compute their weighted sums in parallel.
+
+2. INCREASED THROUGHPUT: With N neurons executing in parallel on N cores, the layer computation time is approximately 1/N of sequential execution (ignoring overhead).
+
+3. BETTER RESOURCE UTILIZATION: Modern CPUs have multiple cores that would otherwise be idle. Our design utilizes all available cores, maximizing hardware efficiency.
+
+4. SCALABILITY: As the number of neurons increases, the parallel design scales better than sequential processing. More cores mean better performance.
+
+5. PROCESS ISOLATION: Using separate processes for layers provides memory isolation and fault tolerance. If one layer crashes, others can continue.
+
+Example: In hidden_layer.cpp (lines 98-105), all neuron threads execute concurrently:
+    for (int i = 0; i < num_neurons; i++) {
+        threads.emplace_back(neuronThread, i, weights[i]);
+    }
+    // All threads run in parallel on different cores
+
+================================================================================
+
+Q3: Explain the OS-level implementation details. How do you use fork() and what happens after fork()?
+
+ANSWER:
+We use fork() to create separate processes for each layer. Here's the OS-level implementation:
+
+1. FORK() SYSTEM CALL:
+   - fork() creates a child process that is an exact copy of the parent
+   - Returns 0 in child process, returns child PID in parent process
+   - After fork(), parent and child have separate memory spaces
+
+2. PROCESS CREATION (main.cpp, lines 95-173):
+   - Main process forks to create Input Layer process
+   - Main process forks to create each Hidden Layer process (dynamically based on user input)
+   - Main process forks to create Output Layer process
+
+3. PROCESS SYNCHRONIZATION:
+   - Parent uses waitpid() to wait for child processes to complete
+   - This ensures proper cleanup and resource management
+
+4. MEMORY ISOLATION:
+   - Each process has its own address space
+   - Changes in one process don't affect others
+   - This provides fault isolation
+
+Example from main.cpp (lines 95-111):
+    pid_t input_pid = fork();
+    if (input_pid == 0) {
+        // Child process (Input Layer)
+        inputLayerProcess(...);
+        exit(0);  // Child terminates
+    }
+    // Parent continues here
+    waitpid(input_pid, nullptr, 0);  // Wait for child
+
+================================================================================
+
+Q4: What OS concepts are demonstrated in your project?
+
+ANSWER:
+Our project demonstrates several key OS concepts:
+
+1. PROCESS MANAGEMENT:
+   - Process creation: fork()
+   - Process synchronization: waitpid()
+   - Process termination: exit()
+
+2. INTER-PROCESS COMMUNICATION (IPC):
+   - Named pipes (FIFOs) using mkfifo()
+   - Pipe operations: open(), read(), write(), close()
+   - Bidirectional communication between processes
+
+3. THREAD MANAGEMENT:
+   - Thread creation: std::thread (C++11)
+   - Thread synchronization: mutex, lock_guard
+   - Thread joining: thread.join()
+
+4. CONCURRENCY CONTROL:
+   - Mutex for thread-safe access to shared resources
+   - Prevents race conditions in multi-threaded code
+
+5. FILE I/O:
+   - Reading from input.txt
+   - Writing to output.txt
+   - Thread-safe file operations
+
+6. RESOURCE MANAGEMENT:
+   - File descriptor management: close()
+   - FIFO cleanup: unlink()
+   - Proper resource deallocation
+
+================================================================================
+
+Q5: Why did you choose processes for layers and threads for neurons?
+
+ANSWER:
+This design choice provides optimal balance between isolation and efficiency:
+
+1. PROCESSES FOR LAYERS:
+   - Memory isolation: Each layer has separate address space
+   - Fault tolerance: If one layer crashes, others continue
+   - Clear separation: Matches neural network architecture (layers are distinct)
+   - IPC requirement: Forces use of pipes for communication (demonstrates IPC)
+
+2. THREADS FOR NEURONS:
+   - Shared memory: Neurons in same layer share weights and inputs
+   - Lower overhead: Threads are lighter than processes
+   - Fast communication: Direct memory access within process
+   - Parallel computation: Multiple neurons compute simultaneously
+
+3. COMBINED BENEFITS:
+   - Layers communicate via IPC (demonstrates pipes)
+   - Neurons within layer use shared memory (efficient)
+   - Best of both worlds: isolation + efficiency
+
+================================================================================
+
+================================================================================
+SECTION 2: DESIGN & ARCHITECTURE - 45 Marks
+================================================================================
+
+Q6: Explain the layer-process and neuron-thread mapping in detail.
+
+ANSWER:
+Our mapping is:
+
+ARCHITECTURE:
+┌─────────────────────────────────────────────────────────┐
+│ Main Process (main.cpp)                                │
+│   ├─> fork() → Input Layer Process                      │
+│   │     └─> 2 threads (2 neurons)                      │
+│   ├─> fork() → Hidden Layer 1 Process                   │
+│   │     └─> N threads (N neurons)                      │
+│   ├─> fork() → Hidden Layer 2 Process (if exists)      │
+│   │     └─> N threads (N neurons)                      │
+│   └─> fork() → Output Layer Process                     │
+│         └─> N threads (N neurons)                      │
+└─────────────────────────────────────────────────────────┘
+
+DETAILED MAPPING:
+- Input Layer: 1 process (PID from fork), 2 threads (fixed as per spec)
+- Hidden Layer i: 1 process per layer, N threads per layer (N = user input)
+- Output Layer: 1 process, N threads (N = user input)
+
+CODE EVIDENCE:
+- main.cpp lines 95-173: Process creation using fork()
+- input_layer.cpp lines 78-86: Thread creation for 2 neurons
+- hidden_layer.cpp lines 98-105: Thread creation for N neurons
+- output_layer.cpp lines 89-96: Thread creation for N neurons
+
+================================================================================
+
+Q7: How do you dynamically create processes and threads at runtime from user input?
+
+ANSWER:
+Dynamic creation is implemented as follows:
+
+1. USER INPUT (main.cpp, lines 34-38):
+   - Program prompts for number of hidden layers
+   - Program prompts for number of neurons per layer
+   - These values are stored in variables: num_hidden_layers, num_neurons
+
+2. DYNAMIC PROCESS CREATION (main.cpp, lines 115-151):
+   - Uses a loop to fork() processes for each hidden layer
+   - Number of iterations = num_hidden_layers (user input)
+   - Each iteration creates one hidden layer process
+
+   Code:
+   vector<pid_t> hidden_pids(num_hidden_layers);
+   for (int i = 0; i < num_hidden_layers; i++) {
+       hidden_pids[i] = fork();  // Dynamic process creation
+       if (hidden_pids[i] == 0) {
+           hiddenLayerProcess(i + 1, num_neurons, ...);
+       }
+   }
+
+3. DYNAMIC THREAD CREATION (hidden_layer.cpp, lines 98-105):
+   - Number of threads = num_neurons (user input)
+   - Loop creates threads dynamically
+
+   Code:
+   vector<thread> threads;
+   for (int i = 0; i < num_neurons; i++) {  // num_neurons from user
+       threads.emplace_back(neuronThread, i, weights[i]);
+   }
+
+4. NO HARDCODING:
+   - All layer and neuron counts come from user input
+   - Works for any configuration (1 layer, 100 layers, etc.)
+
+================================================================================
+
+Q8: Explain your inter-process communication design and workflow.
+
+ANSWER:
+We use NAMED PIPES (FIFOs) for IPC between processes:
+
+1. IPC DESIGN:
+   - Bidirectional pipes: Forward pass (input → output) and backward pass (output → input)
+   - Named pipes (FIFOs) created in /tmp directory
+   - Each layer pair has two FIFOs: forward and backward
+
+2. FIFO CREATION (main.cpp, lines 59-81):
+   - Uses mkfifo() system call to create named pipes
+   - Creates forward and backward FIFOs for each layer connection
+   - FIFO names: /tmp/nn_forward_0, /tmp/nn_backward_0, etc.
+
+   Code:
+   for (int i = 0; i <= num_hidden_layers; i++) {
+       pipes[i].forward_read_name = "/tmp/nn_forward_" + to_string(i);
+       pipes[i].backward_read_name = "/tmp/nn_backward_" + to_string(i);
+       mkfifo(pipes[i].forward_read_name.c_str(), 0666);
+       mkfifo(pipes[i].backward_read_name.c_str(), 0666);
+   }
+
+3. WORKFLOW:
+   a) FORWARD PASS:
+      Input Layer → writes to forward FIFO → Hidden Layer 1 reads
+      Hidden Layer 1 → writes to forward FIFO → Hidden Layer 2 reads
+      ... → Output Layer reads
+
+   b) BACKWARD PASS:
+      Output Layer → writes f(x1), f(x2) to backward FIFO → Hidden Layer reads
+      Hidden Layer → forwards to previous layer via backward FIFO
+      ... → Input Layer receives
+
+4. PIPE OPERATIONS:
+   - open(): Opens FIFO for reading/writing (O_RDONLY/O_WRONLY)
+   - write(): Sends data through pipe
+   - read(): Receives data from pipe
+   - close(): Closes file descriptor
+
+Example (input_layer.cpp, lines 91-94):
+    write(pipe_to_hidden.forward_write, outputs.data(), sizeof(double) * num_hidden_neurons);
+    // Sends aggregated outputs to hidden layer
+
+Example (hidden_layer.cpp, lines 66-67):
+    read(from_prev.forward_read, inputs.data(), sizeof(double) * num_inputs_from_prev);
+    // Receives inputs from previous layer
+
+================================================================================
+
+Q9: Explain resource lifecycle management (pipes creation, closing, unlink, cleanup).
+
+ANSWER:
+Proper resource lifecycle management is critical to prevent resource leaks:
+
+1. CREATION PHASE (main.cpp, lines 59-81):
+   - Remove any existing FIFOs using unlink() before creation
+   - Create new FIFOs using mkfifo()
+   - Open FIFOs in child processes using open()
+
+   Code:
+   unlink(pipes[i].forward_read_name.c_str());  // Clean old FIFO
+   mkfifo(pipes[i].forward_read_name.c_str(), 0666);  // Create new
+
+2. USAGE PHASE:
+   - Each process opens FIFOs it needs (read or write end)
+   - Processes communicate via read()/write()
+   - Each process closes its own file descriptors before exit
+
+   Example (input_layer.cpp, lines 147-149):
+       close(pipe_to_hidden.forward_write);
+       close(pipe_to_hidden.backward_read);
+
+3. CLEANUP PHASE (main.cpp, lines 189-204):
+   - Parent process closes all file descriptors
+   - Parent process removes all FIFOs using unlink()
+   - All child processes have exited (waited via waitpid())
+
+   Code:
+   // Close file descriptors
+   for (int i = 0; i <= num_hidden_layers; i++) {
+       if (pipes[i].forward_read > 0) close(pipes[i].forward_read);
+       // ... close all
+   }
+   
+   // Remove FIFOs
+   for (int i = 0; i <= num_hidden_layers; i++) {
+       unlink(pipes[i].forward_read_name.c_str());
+       unlink(pipes[i].backward_read_name.c_str());
+   }
+
+4. WHY THIS MATTERS:
+   - Prevents file descriptor leaks
+   - Prevents FIFO files from accumulating in /tmp
+   - Ensures clean system state after program execution
+
+================================================================================
+
+Q10: Explain the logical data flow correctness (input → hidden → output).
+
+ANSWER:
+Data flows in a clear, logical sequence:
+
+1. FORWARD PASS 1:
+   Input Layer (reads from input.txt)
+      ↓ [via forward FIFO]
+   Hidden Layer 1 (receives inputs, computes, sends outputs)
+      ↓ [via forward FIFO]
+   Hidden Layer 2 (if exists, receives, computes, sends)
+      ↓ [via forward FIFO]
+   Output Layer (receives, computes, aggregates, computes f(x1), f(x2))
+
+2. BACKWARD PASS:
+   Output Layer (sends f(x1), f(x2))
+      ↑ [via backward FIFO]
+   Hidden Layer N (receives, forwards)
+      ↑ [via backward FIFO]
+   Hidden Layer 1 (receives, forwards)
+      ↑ [via backward FIFO]
+   Input Layer (receives f(x1), f(x2))
+
+3. FORWARD PASS 2:
+   Input Layer (uses f(x1), f(x2) as new inputs)
+      ↓ [via forward FIFO]
+   Hidden Layers (process new inputs)
+      ↓ [via forward FIFO]
+   Output Layer (computes final outputs)
+
+CODE EVIDENCE:
+- input_layer.cpp line 91: write() sends to hidden layer
+- hidden_layer.cpp line 67: read() receives from previous layer
+- hidden_layer.cpp line 110: write() sends to next layer
+- output_layer.cpp line 58: read() receives from hidden layer
+- output_layer.cpp line 145: write() sends backward signals
+
+This ensures correct, unidirectional data flow in each direction.
+
+================================================================================
+
+================================================================================
+SECTION 3: FORWARD PASS IMPLEMENTATION - 24 Marks
+================================================================================
+
+Q11: Explain the correct weighted-sum computation for neurons.
+
+ANSWER:
+Each neuron computes a weighted sum using the formula:
+
+    neuron_output = Σ(input[i] × weight[i]) for all inputs i
+
+IMPLEMENTATION:
+
+1. INPUT LAYER (input_layer.cpp, lines 63-67):
+   - Each neuron (thread) computes contributions to all hidden neurons
+   - Formula: output[h] += input[neuron_id] × weight[neuron_id][h]
+   
+   Code:
+   for (int h = 0; h < num_hidden_neurons; h++) {
+       outputs[h] += inputs[neuron_id] * neuron_weights[h];
+   }
+
+2. HIDDEN/OUTPUT LAYERS (hidden_layer.cpp, lines 79-82):
+   - Each neuron computes weighted sum of all inputs
+   - Formula: sum = Σ(inputs[i] × weights[i])
+   
+   Code:
+   double sum = 0.0;
+   for (size_t i = 0; i < inputs.size(); i++) {
+       sum += inputs[i] * neuron_weights[i];
+   }
+
+3. MATHEMATICAL CORRECTNESS:
+   - Each input is multiplied by its corresponding weight
+   - All products are summed
+   - Result is the neuron's output
+
+This matches the neural network formula exactly.
+
+================================================================================
+
+Q12: Explain proper thread synchronization using mutex/semaphore.
+
+ANSWER:
+We use MUTEX (mutual exclusion) to ensure thread-safe access to shared resources:
+
+1. SHARED RESOURCES:
+   - Output vector: All threads write to shared outputs[] array
+   - File output: Multiple threads write to output.txt
+   - These require synchronization to prevent race conditions
+
+2. MUTEX USAGE (hidden_layer.cpp, lines 74-90):
+   - Declare mutex: mutex output_mutex;
+   - Use lock_guard for automatic locking/unlocking
+   - Lock before accessing shared resource
+   - Unlock automatically when lock_guard goes out of scope
+
+   Code:
+   mutex output_mutex;  // Shared mutex for all threads
+   
+   auto neuronThread = [&](int neuron_id, const vector<double>& neuron_weights) {
+       double sum = 0.0;
+       // ... compute sum locally (no lock needed)
+       
+       lock_guard<mutex> lock(output_mutex);  // LOCK
+       outputs[neuron_id] = sum;  // Protected write
+       // Lock automatically released here
+   };
+
+3. WHY LOCK_GUARD:
+   - Automatic unlocking: Even if exception occurs, mutex is released
+   - RAII principle: Resource Acquisition Is Initialization
+   - Prevents deadlocks from forgetting to unlock
+
+4. FILE OUTPUT SYNCHRONIZATION (utils.cpp, lines 16-30):
+   - Global mutex: extern mutex output_mutex;
+   - All writeToOutput() calls are protected
+   - Ensures thread-safe file writing
+
+   Code:
+   void writeToOutput(const string& message) {
+       lock_guard<mutex> lock(output_mutex);  // Thread-safe
+       cout << message << endl;
+       ofstream file("output.txt", ios::app);
+       file << message << endl;
+   }
+
+5. PREVENTS RACE CONDITIONS:
+   - Without mutex: Two threads might write simultaneously, causing data corruption
+   - With mutex: Only one thread accesses shared resource at a time
+
+================================================================================
+
+Q13: Explain aggregation of outputs and communication via IPC.
+
+ANSWER:
+Output aggregation and IPC communication work together:
+
+1. AGGREGATION PROCESS:
+   a) Each neuron thread computes its weighted sum
+   b) All neuron outputs are stored in shared outputs[] array (protected by mutex)
+   c) For output layer: All neuron outputs are summed to get total_sum
+
+2. AGGREGATION CODE (output_layer.cpp, lines 100-104):
+   - After all threads complete, aggregate all outputs
+   
+   Code:
+   double total_sum = 0.0;
+   for (double val : outputs) {
+       total_sum += val;  // Sum all neuron outputs
+   }
+
+3. IPC COMMUNICATION:
+   - Aggregated outputs are sent via named pipe to next layer
+   - Uses write() system call to send data
+
+4. IPC CODE EXAMPLES:
+
+   Input Layer → Hidden Layer (input_layer.cpp, line 91):
+   write(pipe_to_hidden.forward_write, outputs.data(), sizeof(double) * num_hidden_neurons);
+   // Sends all aggregated outputs
+
+   Hidden Layer → Next Layer (hidden_layer.cpp, line 110):
+   write(to_next.forward_write, outputs.data(), sizeof(double) * num_neurons);
+   // Sends all neuron outputs
+
+5. DATA FLOW:
+   Threads compute → Mutex protects writes → Aggregation → IPC send → Next layer receives
+
+This ensures all neuron outputs are properly collected and transmitted.
+
+================================================================================
+
+================================================================================
+SECTION 4: BACKWARD PASS SIMULATION & VISUALIZATION - 30 Marks
+================================================================================
+
+Q14: Explain the correct computation of f(x1) and f(x2) at output layer.
+
+ANSWER:
+At the output layer, after aggregating all neuron outputs to get total_sum (x), we compute:
+
+1. FORMULAS:
+   f(x1) = (x² + x + 1) / 2
+   f(x2) = (x² - x) / 2
+
+2. IMPLEMENTATION (output_layer.cpp, lines 115-131):
+   - First compute total_sum (x) by summing all neuron outputs
+   - Then apply formulas
+
+   Code:
+   double x = total_sum;  // Aggregated output from all neurons
+   double f_x1 = (x * x + x + 1.0) / 2.0;
+   double f_x2 = (x * x - x) / 2.0;
+
+3. MATHEMATICAL VERIFICATION:
+   - Formula 1: (x² + x + 1) / 2
+   - Formula 2: (x² - x) / 2
+   - Implementation matches exactly
+
+4. OUTPUT DISPLAY (output_layer.cpp, lines 126-131):
+   - Shows the computation step-by-step
+   - Displays both formulas and results
+   - Written to output.txt for verification
+
+This computation is performed in both forward passes (pass 1 and pass 2).
+
+================================================================================
+
+Q15: Explain backward propagation via pipes to each layer.
+
+ANSWER:
+Backward propagation sends f(x1) and f(x2) from output layer back to input layer:
+
+1. INITIATION (output_layer.cpp, lines 140-153):
+   - Output layer computes f(x1) and f(x2)
+   - Sends both values via backward FIFO to previous layer
+
+   Code:
+   vector<double> backward_signals(2);
+   backward_signals[0] = f_x1;
+   backward_signals[1] = f_x2;
+   write(from_hidden.backward_write, backward_signals.data(), sizeof(double) * 2);
+
+2. PROPAGATION THROUGH HIDDEN LAYERS (hidden_layer.cpp, lines 127-136):
+   - Each hidden layer receives backward signals
+   - Forwards them to previous layer (no modification)
+   - Acts as a relay
+
+   Code:
+   vector<double> backward_inputs(2);
+   read(to_next.backward_read, backward_inputs.data(), sizeof(double) * 2);
+   // Receive from next layer
+   
+   write(from_prev.backward_write, backward_inputs.data(), sizeof(double) * 2);
+   // Forward to previous layer
+
+3. RECEPTION AT INPUT LAYER (input_layer.cpp, lines 103-108):
+   - Input layer receives f(x1) and f(x2)
+   - Uses them as new inputs for second forward pass
+
+   Code:
+   vector<double> backward_signals(2);
+   read(pipe_to_hidden.backward_read, backward_signals.data(), sizeof(double) * 2);
+   // Receives f(x1) and f(x2)
+
+4. DATA FLOW:
+   Output Layer → [backward FIFO] → Hidden Layer N → ... → Hidden Layer 1 → [backward FIFO] → Input Layer
+
+This demonstrates backward propagation without actual weight updates (as per specification).
+
+================================================================================
+
+Q16: How do you display intermediate outputs for each layer during backpropagation?
+
+ANSWER:
+Each layer displays intermediate outputs during backward pass:
+
+1. OUTPUT LAYER (output_layer.cpp, lines 134-153):
+   - Displays f(x1) and f(x2) computation
+   - Shows formulas and results
+   - Logs backward signal transmission
+
+   Output:
+   "  [IPC] Sent backward signals via pipe:"
+   "    • f(x1) = [value]"
+   "    • f(x2) = [value]"
+
+2. HIDDEN LAYERS (hidden_layer.cpp, lines 130-136):
+   - Displays received backward signals
+   - Shows forwarding to previous layer
+
+   Output:
+   "  [IPC] Received backward signals via pipe:"
+   "    • f(x1) = [value]"
+   "    • f(x2) = [value]"
+   "  [IPC] Forwarded backward signals to previous layer"
+
+3. INPUT LAYER (input_layer.cpp, lines 106-108):
+   - Displays received backward signals
+   - Shows they will be used as new inputs
+
+   Output:
+   "  [IPC] Received backward signals via pipe:"
+   "    • f(x1) = [value]"
+   "    • f(x2) = [value]"
+
+4. ALL OUTPUTS WRITTEN TO output.txt:
+   - Every layer's output is logged
+   - Provides complete trace of backward propagation
+   - Visible in output.txt file
+
+This ensures full visibility of backward pass execution.
+
+================================================================================
+
+Q17: Explain the second forward pass using backward outputs as new inputs.
+
+ANSWER:
+After backward propagation, a second forward pass is performed using f(x1) and f(x2) as new inputs:
+
+1. INPUT LAYER PREPARATION (input_layer.cpp, lines 117-122):
+   - Receives f(x1) and f(x2) from backward pass
+   - Uses them as new input values
+   - Resets output vector for second pass
+
+   Code:
+   inputs[0] = backward_signals[0];  // f(x1) becomes new input[0]
+   inputs[1] = backward_signals[1];  // f(x2) becomes new input[1]
+   fill(outputs.begin(), outputs.end(), 0.0);  // Reset
+
+2. SECOND FORWARD PASS EXECUTION (input_layer.cpp, lines 129-144):
+   - Creates new threads for second pass
+   - Computes weighted sums using new inputs
+   - Sends outputs to hidden layer
+
+   Code:
+   threads.clear();
+   for (int i = 0; i < 2; i++) {
+       threads.emplace_back(neuronThread, i, weights[i]);
+   }
+   // All threads use new inputs (f(x1), f(x2))
+
+3. PROPAGATION THROUGH LAYERS:
+   - Hidden layers receive new inputs via forward FIFO
+   - Process them through threads
+   - Output layer computes new f(x1) and f(x2)
+
+4. OUTPUT LAYER SECOND PASS (output_layer.cpp, lines 162-210):
+   - Receives new inputs from hidden layer
+   - Computes new weighted sums
+   - Aggregates and computes new f(x1) and f(x2)
+
+   Code:
+   read(from_hidden.forward_read, inputs.data(), sizeof(double) * num_inputs);
+   // Receive new inputs
+   // ... compute with threads ...
+   // ... aggregate and compute new f(x1), f(x2) ...
+
+5. COMPLETE CYCLE:
+   Forward Pass 1 → Backward Pass → Forward Pass 2
+
+This demonstrates the complete neural network cycle as specified.
+
+================================================================================
+
+================================================================================
+SECTION 5: INTER-PROCESS COMMUNICATION (IPC) - 18 Marks
+================================================================================
+
+Q18: Explain the correct use of pipes for data transfer.
+
+ANSWER:
+We use NAMED PIPES (FIFOs) for all inter-process communication:
+
+1. PIPE TYPE: Named Pipes (FIFOs)
+   - Created using mkfifo() system call
+   - Persist in filesystem (/tmp directory)
+   - Can be opened by multiple processes
+   - Unidirectional (need two for bidirectional communication)
+
+2. CREATION (main.cpp, lines 59-81):
+   - Create forward and backward FIFOs for each layer connection
+   - Use mkfifo() with permissions 0666 (read/write for all)
+
+   Code:
+   mkfifo(pipes[i].forward_read_name.c_str(), 0666);
+   mkfifo(pipes[i].backward_read_name.c_str(), 0666);
+
+3. OPENING PIPES (in each process):
+   - Reader opens with O_RDONLY
+   - Writer opens with O_WRONLY
+   - Blocking: open() blocks until both ends are open
+
+   Example (input_layer.cpp, lines 98-107):
+   pipes[0].forward_write = open(pipes[0].forward_write_name.c_str(), O_WRONLY);
+   pipes[0].backward_read = open(pipes[0].backward_read_name.c_str(), O_RDONLY);
+
+4. DATA TRANSFER:
+   - write(): Sends data (blocks if pipe is full)
+   - read(): Receives data (blocks if pipe is empty)
+   - Atomic operations: Up to PIPE_BUF bytes are atomic
+
+   Example (input_layer.cpp, line 91):
+   write(pipe_to_hidden.forward_write, outputs.data(), sizeof(double) * num_hidden_neurons);
+
+   Example (hidden_layer.cpp, line 67):
+   read(from_prev.forward_read, inputs.data(), sizeof(double) * num_inputs_from_prev);
+
+5. BIDIRECTIONAL COMMUNICATION:
+   - Forward FIFO: Input → Hidden → Output
+   - Backward FIFO: Output → Hidden → Input
+   - Each layer opens appropriate ends
+
+This ensures reliable, ordered data transfer between processes.
+
+================================================================================
+
+Q19: How do you ensure reliable, error-free communication between processes?
+
+ANSWER:
+We implement several mechanisms for reliable communication:
+
+1. ERROR CHECKING:
+   - Check return values of all system calls
+   - Handle errors with perror() and exit()
+
+   Example (main.cpp, lines 70-77):
+   if (mkfifo(pipes[i].forward_read_name.c_str(), 0666) == -1) {
+       perror("mkfifo forward");
+       exit(1);
+   }
+
+   Example (input_layer.cpp, lines 99-107):
+   if (pipes[0].forward_write == -1) {
+       perror("open FIFO forward_write in input layer");
+       exit(1);
+   }
+
+2. SYNCHRONIZATION:
+   - Processes wait for pipes to be ready (usleep for initialization)
+   - Blocking I/O ensures data is available before reading
+   - write() blocks until data is written
+
+3. DATA INTEGRITY:
+   - Use sizeof() to ensure correct data size
+   - Send complete arrays (not partial data)
+   - Read exact number of bytes needed
+
+   Example:
+   write(pipe, data, sizeof(double) * count);  // Send complete array
+   read(pipe, buffer, sizeof(double) * count);  // Read complete array
+
+4. PROCESS SYNCHRONIZATION:
+   - Parent waits for children using waitpid()
+   - Ensures all communication completes before cleanup
+   - Prevents premature pipe closure
+
+   Code (main.cpp, lines 176-180):
+   waitpid(input_pid, nullptr, 0);
+   for (int i = 0; i < num_hidden_layers; i++) {
+       waitpid(hidden_pids[i], nullptr, 0);
+   }
+   waitpid(output_pid, nullptr, 0);
+
+5. CLEANUP ORDER:
+   - Children close pipes before exit
+   - Parent closes and unlinks after all children exit
+   - Prevents orphaned file descriptors
+
+These mechanisms ensure reliable, error-free IPC.
+
+================================================================================
+
+Q20: Explain proper cleanup of pipes (unlink) after execution.
+
+ANSWER:
+Proper cleanup prevents resource leaks and system clutter:
+
+1. CLEANUP STEPS (main.cpp, lines 189-204):
+
+   a) CLOSE FILE DESCRIPTORS:
+      - Close all pipe file descriptors in parent
+      - Children close their descriptors before exit
+      
+      Code:
+      for (int i = 0; i <= num_hidden_layers; i++) {
+          if (pipes[i].forward_read > 0) close(pipes[i].forward_read);
+          if (pipes[i].forward_write > 0) close(pipes[i].forward_write);
+          if (pipes[i].backward_read > 0) close(pipes[i].backward_read);
+          if (pipes[i].backward_write > 0) close(pipes[i].backward_write);
+      }
+
+   b) REMOVE FIFOs (UNLINK):
+      - Use unlink() to remove FIFO files from filesystem
+      - Must be done after all processes close file descriptors
+      - Prevents FIFO accumulation in /tmp
+      
+      Code:
+      for (int i = 0; i <= num_hidden_layers; i++) {
+          unlink(pipes[i].forward_read_name.c_str());
+          unlink(pipes[i].backward_read_name.c_str());
+      }
+
+2. CLEANUP ORDER:
+   - Wait for all child processes (waitpid)
+   - Close file descriptors
+   - Unlink FIFOs
+   - This order prevents errors
+
+3. CHILD PROCESS CLEANUP (input_layer.cpp, lines 147-149):
+   - Each child closes its own file descriptors
+   - Then exits cleanly
+   
+   Code:
+   close(pipe_to_hidden.forward_write);
+   close(pipe_to_hidden.backward_read);
+   exit(0);
+
+4. WHY IT MATTERS:
+   - Prevents file descriptor leaks (limited resource)
+   - Prevents /tmp directory clutter
+   - Ensures clean system state
+   - Required for proper resource management
+
+This demonstrates proper OS resource lifecycle management.
+
+================================================================================
+
+================================================================================
+SECTION 6: CONCURRENCY CONTROL & THREAD SYNCHRONIZATION - 18 Marks
+================================================================================
+
+Q21: Explain proper use of mutexes/semaphores to avoid race conditions.
+
+ANSWER:
+We use MUTEXES to prevent race conditions in multi-threaded code:
+
+1. RACE CONDITION SCENARIOS:
+   - Multiple threads writing to shared outputs[] array
+   - Multiple threads writing to output.txt file
+   - Without synchronization: Data corruption, lost updates
+
+2. MUTEX IMPLEMENTATION (hidden_layer.cpp, lines 74-90):
+   - Declare mutex: mutex output_mutex;
+   - Use lock_guard for automatic locking
+   - Lock before accessing shared resource
+
+   Code:
+   mutex output_mutex;  // Shared by all threads
+   
+   auto neuronThread = [&](int neuron_id, const vector<double>& neuron_weights) {
+       double sum = 0.0;
+       // Local computation (no lock needed)
+       for (size_t i = 0; i < inputs.size(); i++) {
+           sum += inputs[i] * neuron_weights[i];
+       }
+       
+       // Lock before shared access
+       lock_guard<mutex> lock(output_mutex);
+       outputs[neuron_id] = sum;  // Protected write
+       // Lock automatically released
+   };
+
+3. WHY LOCK_GUARD:
+   - RAII: Automatically unlocks when scope ends
+   - Exception-safe: Unlocks even if exception occurs
+   - Prevents deadlocks from forgetting unlock()
+
+4. FILE OUTPUT PROTECTION (utils.cpp, lines 16-30):
+   - Global mutex protects file writes
+   - All writeToOutput() calls are synchronized
+   
+   Code:
+   extern mutex output_mutex;  // Global mutex
+   
+   void writeToOutput(const string& message) {
+       lock_guard<mutex> lock(output_mutex);  // Thread-safe
+       cout << message << endl;
+       ofstream file("output.txt", ios::app);
+       file << message << endl;
+   }
+
+5. PREVENTS:
+   - Race conditions: Only one thread accesses shared resource
+   - Data corruption: Writes are atomic
+   - Lost updates: All writes are preserved
+
+This ensures thread-safe execution.
+
+================================================================================
+
+Q22: How do you ensure thread-safe access to shared resources?
+
+ANSWER:
+Thread-safe access is ensured through multiple mechanisms:
+
+1. IDENTIFY SHARED RESOURCES:
+   - outputs[] array: All threads write to this
+   - output.txt file: All threads write messages
+   - These require protection
+
+2. MUTEX PROTECTION:
+   - Every access to shared resource is protected by mutex
+   - Lock before read/write, unlock after
+   - Use lock_guard for automatic management
+
+3. CODE PATTERN:
+   a) Local computation (no lock):
+      double sum = 0.0;
+      for (...) {
+          sum += ...;  // Local variable, no synchronization needed
+      }
+   
+   b) Shared access (with lock):
+      lock_guard<mutex> lock(output_mutex);
+      outputs[neuron_id] = sum;  // Protected write
+
+4. MULTIPLE PROTECTION POINTS:
+   - Hidden layers: Mutex protects outputs[] array
+   - Output layer: Mutex protects outputs[] array
+   - File I/O: Global mutex protects output.txt
+   - Input layer: Mutex protects outputs[] array
+
+5. VERIFICATION:
+   - All shared writes are inside lock_guard scope
+   - No unprotected access to shared resources
+   - Consistent locking order prevents deadlocks
+
+6. BENEFITS:
+   - Data integrity: No corruption
+   - Predictable behavior: Deterministic results
+   - No race conditions: Sequential access to shared data
+
+This ensures correct, thread-safe execution.
+
+================================================================================
+
+================================================================================
+SECTION 7: INPUT/OUTPUT HANDLING - 15 Marks
+================================================================================
+
+Q23: Explain reading weights and inputs from input.txt.
+
+ANSWER:
+All inputs and weights are read dynamically from input.txt:
+
+1. FILE FORMAT:
+   - Comma-separated values
+   - Order: Input values → Input layer weights → Hidden layer 1 weights → ... → Output layer weights
+   - Format supports any number of layers/neurons
+
+2. READING INPUT VALUES (input_layer.cpp, lines 27-34):
+   - Input layer reads first 2 values (for 2 input neurons)
+   
+   Code:
+   vector<double> inputs(2);
+   inputs[0] = readValue(input_file);
+   inputs[1] = readValue(input_file);
+
+3. READING WEIGHTS (input_layer.cpp, lines 37-46):
+   - Each layer reads its weights based on configuration
+   - Weights stored as matrix: weights[neuron][input]
+   
+   Code:
+   vector<vector<double>> weights(2);
+   weights[0].resize(num_hidden_neurons);
+   weights[1].resize(num_hidden_neurons);
+   for (int i = 0; i < num_hidden_neurons; i++) {
+       weights[0][i] = readValue(input_file);
+   }
+
+4. DYNAMIC READING (hidden_layer.cpp, lines 34-48):
+   - Skip previous layers' data
+   - Read only this layer's weights
+   - Works for any layer configuration
+
+   Code:
+   // Skip input values
+   readValue(input_file);
+   readValue(input_file);
+   // Skip input layer weights
+   for (int i = 0; i < 2 * num_hidden; i++) readValue(input_file);
+   // Skip previous hidden layers
+   for (int prev = 1; prev < layer_id; prev++) {
+       for (int i = 0; i < num_neurons * num_neurons; i++) readValue(input_file);
+   }
+   // Read this layer's weights
+   vector<vector<double>> weights = readWeights(input_file, num_neurons, num_inputs_from_prev);
+
+5. HELPER FUNCTION (utils.cpp, lines 33-41):
+   - readValue() handles comma-separated format
+   - readWeights() reads weight matrix
+
+   Code:
+   double readValue(ifstream& file) {
+       double value;
+       char ch;
+       file >> value;
+       if (file.peek() == ',') {
+           file.get(ch);  // Skip comma
+       }
+       return value;
+   }
+
+6. NO HARDCODING:
+   - All values come from file
+   - Works with any valid input.txt
+   - Supports dynamic configurations
+
+This ensures flexible, file-based input handling.
+
+================================================================================
+
+Q24: Explain writing all forward/backward outputs to output.txt.
+
+ANSWER:
+All program output is written to output.txt for verification:
+
+1. OUTPUT FUNCTION (utils.cpp, lines 16-30):
+   - writeToOutput() writes to both console and file
+   - Thread-safe: Protected by mutex
+   - Append mode: Preserves all output
+
+   Code:
+   void writeToOutput(const string& message) {
+       lock_guard<mutex> lock(output_mutex);  // Thread-safe
+       cout << message << endl;  // Console
+       ofstream file("output.txt", ios::app);  // File (append)
+       if (file.is_open()) {
+           file << message << endl;
+           file.flush();  // Immediate write
+           file.close();
+       }
+   }
+
+2. OUTPUT CONTENT:
+   - Network configuration
+   - Process creation messages
+   - Thread creation messages
+   - Forward pass 1: All layer outputs
+   - f(x1) and f(x2) computation
+   - Backward pass: Intermediate outputs at each layer
+   - Forward pass 2: Second pass results
+   - Resource cleanup messages
+
+3. COMPREHENSIVE LOGGING:
+   - Every layer logs its operations
+   - Every thread logs its computation
+   - IPC operations are logged
+   - Cleanup operations are logged
+
+4. FILE INITIALIZATION (main.cpp, lines 16-18):
+   - Clear output.txt at start
+   - Ensures fresh output for each run
+
+   Code:
+   ofstream clearFile("output.txt", ios::trunc);
+   clearFile.close();
+
+5. VERIFICATION:
+   - output.txt contains complete execution trace
+   - Can verify all operations
+   - Useful for debugging and grading
+
+This ensures all outputs are captured and verifiable.
+
+================================================================================
+
+================================================================================
+SECTION 8: TESTING & VALIDATION - 15 Marks
+================================================================================
+
+Q25: How does your program handle correct execution using provided input file during demo?
+
+ANSWER:
+Our program is designed to work with any valid input.txt file:
+
+1. FILE FORMAT SUPPORT:
+   - Reads comma-separated values
+   - Handles any number of layers/neurons
+   - Flexible format matching specification
+
+2. DYNAMIC CONFIGURATION:
+   - User specifies layers and neurons at runtime
+   - Program reads corresponding data from input.txt
+   - No hardcoded assumptions
+
+3. ERROR HANDLING:
+   - Checks if input.txt exists and is readable
+   - Handles file read errors
+   - Provides clear error messages
+
+   Code (input_layer.cpp, lines 20-24):
+   ifstream input_file("input.txt");
+   if (!input_file.is_open()) {
+       cerr << "Error: Cannot open input.txt" << endl;
+       exit(1);
+   }
+
+4. DEMO READINESS:
+   - Works with provided input.txt format
+   - Handles standard test cases
+   - Produces verifiable output.txt
+
+5. TESTING:
+   - Tested with various configurations
+   - Validates with different layer/neuron counts
+   - Handles edge cases
+
+The program is ready for demo with any provided input file.
+
+================================================================================
+
+Q26: How do you handle multiple hidden layers and neurons dynamically?
+
+ANSWER:
+Dynamic handling is implemented throughout:
+
+1. USER INPUT (main.cpp, lines 34-38):
+   - Prompts for number of hidden layers
+   - Prompts for neurons per layer
+   - No limits or hardcoding
+
+2. DYNAMIC PROCESS CREATION (main.cpp, lines 115-151):
+   - Loop creates processes based on user input
+   - Each hidden layer is separate process
+   - Works for 1 layer, 10 layers, 100 layers, etc.
+
+   Code:
+   vector<pid_t> hidden_pids(num_hidden_layers);
+   for (int i = 0; i < num_hidden_layers; i++) {
+       hidden_pids[i] = fork();  // Dynamic
+   }
+
+3. DYNAMIC THREAD CREATION:
+   - Number of threads = user-specified neurons
+   - Works for any neuron count
+
+   Code (hidden_layer.cpp, lines 98-105):
+   for (int i = 0; i < num_neurons; i++) {  // num_neurons from user
+       threads.emplace_back(neuronThread, i, weights[i]);
+   }
+
+4. DYNAMIC PIPE CREATION (main.cpp, lines 57-81):
+   - Creates pipes based on number of layers
+   - Number of pipes = num_hidden_layers + 1
+
+5. DYNAMIC FILE READING:
+   - Skips data for previous layers
+   - Reads only relevant data
+   - Adapts to any configuration
+
+6. NO HARDCODING:
+   - All sizes come from user input
+   - All loops use dynamic variables
+   - Fully flexible implementation
+
+This ensures the program works with any valid configuration.
+
+================================================================================
+
+================================================================================
+SECTION 9: CLARITY OF OUTPUT & STATUS MESSAGES - 10 Marks
+================================================================================
+
+Q27: Explain the clarity of output and status messages in your program.
+
+ANSWER:
+Our program provides clear, comprehensive status messages:
+
+1. STRUCTURED OUTPUT:
+   - Uses box-drawing characters for sections
+   - Clear headers for each phase
+   - Organized by layer and operation
+
+2. MESSAGE TYPES:
+   a) CONFIGURATION MESSAGES:
+      "NETWORK CONFIGURATION"
+      "Input Layer: 2 neurons (fixed)"
+      "Hidden Layers: N layer(s) with M neurons each"
+   
+   b) PROCESS MESSAGES:
+      "[PROCESS] Creating Input Layer process using fork()..."
+      "[PROCESS] Creating Hidden Layer 1 process using fork()..."
+   
+   c) THREAD MESSAGES:
+      "[THREADS] Creating N neuron threads..."
+      "[THREAD 0] Neuron 0: weighted_sum = X.XXXX"
+      "[THREADS] All threads joined successfully"
+   
+   d) IPC MESSAGES:
+      "[IPC] Sent N outputs via pipe to Hidden Layer 1"
+      "[IPC] Received backward signals via pipe:"
+      "  • f(x1) = X.XXXX"
+      "  • f(x2) = X.XXXX"
+   
+   e) COMPUTATION MESSAGES:
+      "Total Sum (x) = X.XXXXXX"
+      "f(x1) = (x² + x + 1) / 2 = X.XXXX"
+      "f(x2) = (x² - x) / 2 = X.XXXX"
+   
+   f) CLEANUP MESSAGES:
+      "[CLEANUP] Closed all file descriptors"
+      "[UNLINK] Removed: /tmp/nn_forward_0"
+      "SIMULATION COMPLETED SUCCESSFULLY"
+
+3. LAYER-WISE ORGANIZATION:
+   - Each layer's output is clearly marked
+   - Forward pass, backward pass, second forward pass are separated
+   - Easy to trace execution
+
+4. VERIFICATION:
+   - All operations are logged
+   - Values are displayed with precision
+   - Formulas are shown with actual values
+
+5. READABILITY:
+   - Consistent formatting
+   - Clear labels
+   - Logical flow
+
+This ensures easy understanding and verification of program execution.
+
+================================================================================
+
+================================================================================
+SECTION 10: PROJECT REPORT - 25 Marks
+================================================================================
+
+Q28: What does your project report cover?
+
+ANSWER:
+Our project report (PROJECT_REPORT.tex) covers all required sections:
+
+1. TITLE & TEAM DETAILS:
+   - Project title
+   - Team member names
+   - Roll numbers
+   - Course information
+
+2. PROBLEM STATEMENT:
+   - Clear definition of the problem
+   - Neural network simulation objectives
+   - Multi-core parallelism goals
+
+3. SYSTEM DESIGN & ARCHITECTURE:
+   - Layer-process mapping
+   - Neuron-thread mapping
+   - IPC design (named pipes)
+   - Synchronization mechanisms
+   - Data flow diagrams
+
+4. IMPLEMENTATION DETAILS:
+   - Forward pass implementation
+   - Backward pass simulation
+   - Dynamic process/thread creation
+   - Input/output handling
+   - Resource management
+
+5. SAMPLE OUTPUT:
+   - Screenshots/tables of forward pass
+   - Backward pass outputs
+   - Layer-wise results
+   - f(x1) and f(x2) computations
+
+6. WORK DIVISION:
+   - Team member 1 contributions
+   - Team member 2 contributions
+   - Clear task allocation
+
+7. CHALLENGES FACED:
+   - Difficulties encountered
+   - Solutions implemented
+   - Learning outcomes
+
+The report is comprehensive and professionally formatted in LaTeX.
+
+================================================================================
+
+================================================================================
+ADDITIONAL TECHNICAL QUESTIONS
+================================================================================
+
+Q29: What is the difference between named pipes (FIFOs) and unnamed pipes?
+
+ANSWER:
+Key differences:
+
+1. NAMED PIPES (FIFOs):
+   - Created with mkfifo()
+   - Exist as files in filesystem
+   - Can be used by unrelated processes
+   - Persist until explicitly removed (unlink)
+   - Used in our project for inter-process communication
+
+2. UNNAMED PIPES:
+   - Created with pipe() system call
+   - Exist only in memory
+   - Can only be used by related processes (parent-child)
+   - Automatically destroyed when processes exit
+   - Not suitable for our architecture (unrelated processes)
+
+3. WHY WE CHOSE NAMED PIPES:
+   - Our layers are separate processes (not parent-child after fork)
+   - Need persistent communication channel
+   - Named pipes allow unrelated processes to communicate
+   - Matches our architecture better
+
+================================================================================
+
+Q30: What happens if a mutex is not used in multi-threaded code?
+
+ANSWER:
+Without mutex, race conditions occur:
+
+1. RACE CONDITION:
+   - Multiple threads access shared resource simultaneously
+   - Unpredictable behavior
+   - Data corruption possible
+
+2. EXAMPLE PROBLEM:
+   Thread 1: reads outputs[0] = 5.0
+   Thread 2: reads outputs[0] = 5.0
+   Thread 1: writes outputs[0] = 7.0
+   Thread 2: writes outputs[0] = 6.0
+   Result: outputs[0] = 6.0 (Thread 1's update lost!)
+
+3. IN OUR CODE:
+   Without mutex in hidden_layer.cpp:
+   - Multiple threads write to outputs[] simultaneously
+   - Some writes may be lost
+   - Final results incorrect
+
+4. WITH MUTEX:
+   - Only one thread accesses outputs[] at a time
+   - All writes are preserved
+   - Correct results guaranteed
+
+Mutex ensures thread-safe, correct execution.
+
+================================================================================
+
+Q31: Why do you use waitpid() instead of wait()?
+
+ANSWER:
+waitpid() provides more control:
+
+1. waitpid() ADVANTAGES:
+   - Wait for specific child process (by PID)
+   - Non-blocking option (WNOHANG)
+   - More control over which child to wait for
+
+2. wait() LIMITATIONS:
+   - Waits for any child (not specific)
+   - Always blocking
+   - Less control
+
+3. IN OUR CODE (main.cpp, lines 176-180):
+   - We wait for specific processes in order
+   - Input layer, then hidden layers, then output layer
+   - Ensures proper cleanup sequence
+
+   Code:
+   waitpid(input_pid, nullptr, 0);  // Wait for specific process
+   for (int i = 0; i < num_hidden_layers; i++) {
+       waitpid(hidden_pids[i], nullptr, 0);  // Wait for each hidden layer
+   }
+   waitpid(output_pid, nullptr, 0);  // Wait for output layer
+
+4. WHY IT MATTERS:
+   - Ensures all processes complete before cleanup
+   - Prevents premature resource deallocation
+   - Guarantees correct execution order
+
+waitpid() gives us precise control over process synchronization.
+
+================================================================================
+
+Q32: Explain the weighted sum formula in detail.
+
+ANSWER:
+The weighted sum is the core computation:
+
+1. FORMULA:
+   neuron_output = Σ(input[i] × weight[i]) for i = 0 to n-1
+   
+   Where:
+   - input[i] = input value from previous layer
+   - weight[i] = weight connecting input i to this neuron
+   - n = number of inputs
+
+2. IMPLEMENTATION (hidden_layer.cpp, lines 79-82):
+   Code:
+   double sum = 0.0;
+   for (size_t i = 0; i < inputs.size(); i++) {
+       sum += inputs[i] * neuron_weights[i];
+   }
+   // sum is the neuron's output
+
+3. EXAMPLE:
+   Inputs: [2.0, 3.0, 1.0]
+   Weights: [0.5, 0.3, 0.2]
+   Output = (2.0 × 0.5) + (3.0 × 0.3) + (1.0 × 0.2)
+          = 1.0 + 0.9 + 0.2
+          = 2.1
+
+4. IN NEURAL NETWORKS:
+   - Each neuron computes weighted sum of all inputs
+   - Weights determine importance of each input
+   - Sum represents neuron's activation
+
+This formula is correctly implemented in all layers.
+
+================================================================================
+
+Q33: What is the purpose of lock_guard in C++?
+
+ANSWER:
+lock_guard is a RAII (Resource Acquisition Is Initialization) wrapper:
+
+1. AUTOMATIC LOCKING/UNLOCKING:
+   - Locks mutex on construction
+   - Unlocks mutex on destruction (even if exception occurs)
+   - Exception-safe
+
+2. CODE COMPARISON:
+
+   WITHOUT lock_guard (error-prone):
+   mutex.lock();
+   // ... code ...
+   mutex.unlock();  // What if exception occurs? Mutex stays locked!
+
+   WITH lock_guard (safe):
+   {
+       lock_guard<mutex> lock(output_mutex);
+       // ... code ...
+   }  // Automatically unlocks here, even if exception
+
+3. IN OUR CODE (hidden_layer.cpp, line 84):
+   Code:
+   lock_guard<mutex> lock(output_mutex);
+   outputs[neuron_id] = sum;
+   // Lock automatically released when lock goes out of scope
+
+4. BENEFITS:
+   - Prevents deadlocks from forgetting unlock()
+   - Exception-safe: Always unlocks
+   - Cleaner code: No manual unlock needed
+   - RAII principle: Resource management tied to object lifetime
+
+lock_guard ensures safe, automatic mutex management.
+
+================================================================================
+
+Q34: How does fork() create a new process?
+
+ANSWER:
+fork() is a system call that creates a child process:
+
+1. PROCESS CREATION:
+   - fork() creates exact copy of parent process
+   - Child gets copy of parent's memory
+   - Both processes continue execution from after fork()
+
+2. RETURN VALUES:
+   - In parent: Returns child's PID (process ID)
+   - In child: Returns 0
+   - On error: Returns -1
+
+3. CODE PATTERN (main.cpp, lines 95-112):
+   Code:
+   pid_t input_pid = fork();
+   if (input_pid == 0) {
+       // This code runs ONLY in child process
+       inputLayerProcess(...);
+       exit(0);  // Child terminates
+   }
+   // This code runs ONLY in parent process
+   // input_pid contains child's PID
+
+4. MEMORY ISOLATION:
+   - After fork(), parent and child have separate memory
+   - Changes in child don't affect parent
+   - Each process has own address space
+
+5. IN OUR PROJECT:
+   - Main process forks to create each layer process
+   - Each layer runs independently
+   - Communication via pipes (IPC)
+
+fork() enables process-based parallelism in our neural network.
+
+================================================================================
+
+Q35: What is the difference between processes and threads?
+
+ANSWER:
+Key differences:
+
+1. PROCESSES:
+   - Separate memory space (isolated)
+   - Created with fork()
+   - Heavier (more overhead)
+   - Communication via IPC (pipes, shared memory, etc.)
+   - More fault-tolerant (one crash doesn't affect others)
+   - Used for layers in our project
+
+2. THREADS:
+   - Shared memory space (within process)
+   - Created with std::thread or pthread
+   - Lighter (less overhead)
+   - Communication via shared memory
+   - Less fault-tolerant (one crash affects all threads)
+   - Used for neurons in our project
+
+3. IN OUR ARCHITECTURE:
+   - Layers = Processes (isolation, IPC requirement)
+   - Neurons = Threads (efficiency, shared memory)
+
+4. WHY THIS DESIGN:
+   - Processes provide isolation between layers
+   - Threads provide efficiency within layers
+   - Best of both worlds
+
+This design matches neural network architecture perfectly.
+
+================================================================================
+
+================================================================================
+END OF VIVA QUESTIONS & ANSWERS
+================================================================================
+
+PREPARATION TIPS:
+1. Read through all questions and answers
+2. Understand the code implementation
+3. Practice explaining concepts clearly
+4. Be ready to demonstrate the program
+5. Know where each feature is implemented in code
+6. Understand OS concepts (fork, pipes, threads, mutex)
+7. Be able to trace execution flow
+8. Know the formulas (weighted sum, f(x1), f(x2))
+
+GOOD LUCK WITH YOUR VIVA! 🚀
+
+================================================================================
+
