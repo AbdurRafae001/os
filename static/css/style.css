@@ -891,9 +891,233 @@ body {
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
+/* ============================================
+   RESPONSIVE MEDIA QUERIES
+   ============================================ */
+
+/* Large Tablets and Small Desktops (769px - 1024px) */
+@media (max-width: 1024px) {
+    .container {
+        max-width: 100%;
+        margin: 10px;
+    }
+    
+    .content {
+        padding: 20px;
+    }
+    
+    .run-controls {
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+    
+    .rubric-summary {
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    }
+    
+    .info-grid {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+}
+
+/* Tablets (481px - 768px) */
 @media (max-width: 768px) {
+    body {
+        padding: 10px;
+    }
+    
+    .container {
+        border-radius: 10px;
+        margin: 0;
+    }
+    
+    .header {
+        padding: 25px 20px;
+    }
+    
     .header h1 {
         font-size: 1.8em;
+        margin-bottom: 8px;
+    }
+    
+    .header p {
+        font-size: 1em;
+    }
+    
+    .status-bar {
+        position: static;
+        justify-content: center;
+        margin-top: 15px;
+    }
+    
+    .nav-tabs {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    
+    .nav-tab {
+        flex: 1 1 auto;
+        min-width: 120px;
+        padding: 12px 15px;
+        font-size: 0.9em;
+        border-right: 1px solid #dee2e6;
+        border-bottom: none;
+    }
+    
+    .content {
+        padding: 20px;
+        min-height: 400px;
+    }
+    
+    .section h2 {
+        font-size: 1.5em;
+    }
+    
+    .run-controls {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+    
+    .input-group input {
+        font-size: 0.95em;
+    }
+    
+    .btn {
+        padding: 10px 20px;
+        font-size: 0.95em;
+    }
+    
+    .output-display,
+    .code-display {
+        font-size: 0.85em;
+        max-height: 500px;
+    }
+    
+    .input-editor {
+        min-height: 300px;
+        font-size: 0.85em;
+    }
+    
+    .rubric-summary {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 15px;
+    }
+    
+    .summary-card {
+        padding: 15px;
+    }
+    
+    .big-number {
+        font-size: 2.5em;
+    }
+    
+    .rubric-item-modern {
+        padding: 20px;
+    }
+    
+    .rubric-item-header-modern {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .rubric-item-name-modern {
+        font-size: 1.1em;
+    }
+    
+    .nn-diagram {
+        flex-direction: column;
+        gap: 20px;
+    }
+    
+    .arrow-large {
+        transform: rotate(90deg);
+        font-size: 2em;
+        margin: 10px 0;
+    }
+    
+    .nn-layer {
+        min-width: 100%;
+        max-width: 100%;
+    }
+    
+    .dataflow-diagram {
+        flex-direction: column;
+        gap: 15px;
+    }
+    
+    .flow-arrow {
+        transform: rotate(90deg);
+        font-size: 2em;
+        margin: 10px 0;
+    }
+    
+    .architecture-legend {
+        flex-direction: column;
+        gap: 15px;
+        align-items: flex-start;
+    }
+    
+    .formulas-section,
+    .dataflow-section,
+    .architecture-section {
+        padding: 20px;
+    }
+    
+    .formula-content {
+        font-size: 1em;
+        padding: 12px;
+    }
+    
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .output-controls,
+    .input-controls,
+    .code-selector {
+        flex-direction: column;
+    }
+    
+    .code-selector select {
+        width: 100%;
+        min-width: 100%;
+    }
+    
+    .check-item-modern {
+        padding: 15px;
+    }
+}
+
+/* Mobile Phones (320px - 480px) */
+@media (max-width: 480px) {
+    body {
+        padding: 5px;
+    }
+    
+    .container {
+        border-radius: 8px;
+    }
+    
+    .header {
+        padding: 20px 15px;
+    }
+    
+    .header h1 {
+        font-size: 1.4em;
+        margin-bottom: 5px;
+    }
+    
+    .header p {
+        font-size: 0.9em;
+    }
+    
+    .status-bar {
+        flex-direction: column;
+        gap: 5px;
+    }
+    
+    .status-indicator {
+        font-size: 1.2em;
     }
     
     .nav-tabs {
@@ -901,16 +1125,395 @@ body {
     }
     
     .nav-tab {
+        width: 100%;
+        padding: 12px;
         border-right: none;
         border-bottom: 1px solid #dee2e6;
+        text-align: left;
     }
     
-    .architecture-diagram {
+    .content {
+        padding: 15px;
+        min-height: 300px;
+    }
+    
+    .section {
+        margin-bottom: 25px;
+    }
+    
+    .section h2 {
+        font-size: 1.3em;
+        margin-bottom: 15px;
+    }
+    
+    .run-controls {
+        gap: 12px;
+    }
+    
+    .input-group label {
+        font-size: 0.9em;
+        margin-bottom: 5px;
+    }
+    
+    .input-group input {
+        padding: 10px;
+        font-size: 0.9em;
+    }
+    
+    .btn {
+        padding: 10px 16px;
+        font-size: 0.9em;
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .status-box {
+        padding: 12px;
+        font-size: 0.9em;
+    }
+    
+    .output-display,
+    .code-display {
+        padding: 15px;
+        font-size: 0.8em;
+        max-height: 400px;
+        line-height: 1.4;
+    }
+    
+    .code-display pre {
+        padding: 15px;
+    }
+    
+    .code-display .line-number {
+        width: 40px;
+        padding-right: 10px;
+        margin-right: 10px;
+        font-size: 0.85em;
+    }
+    
+    .input-editor {
+        min-height: 250px;
+        padding: 12px;
+        font-size: 0.8em;
+    }
+    
+    .rubric-summary {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    
+    .summary-card {
+        padding: 15px;
+    }
+    
+    .summary-card h3 {
+        font-size: 1em;
+    }
+    
+    .big-number {
+        font-size: 2em;
+    }
+    
+    .rubric-item-modern {
+        padding: 15px;
+        margin-bottom: 15px;
+    }
+    
+    .rubric-item-name-modern {
+        font-size: 1em;
+    }
+    
+    .rubric-item-header-modern {
         flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding-bottom: 10px;
     }
     
-    .arrow {
-        transform: rotate(90deg);
+    .rubric-item-marks {
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+    }
+    
+    .mark-badge {
+        padding: 4px 12px;
+        font-size: 0.85em;
+        width: 100%;
+        text-align: center;
+    }
+    
+    .check-item-modern {
+        padding: 12px;
+    }
+    
+    .check-name {
+        font-size: 0.95em;
+    }
+    
+    .proof-box {
+        padding: 12px;
+        font-size: 0.85em;
+    }
+    
+    .proof-link-btn {
+        width: 100%;
+        padding: 10px;
+    }
+    
+    .nn-diagram {
+        padding: 15px;
+        gap: 15px;
+    }
+    
+    .nn-layer {
+        padding: 15px;
+    }
+    
+    .layer-label {
+        font-size: 1em;
+        margin-bottom: 10px;
+    }
+    
+    .process-box {
+        padding: 6px 12px;
+        font-size: 0.85em;
+        margin-bottom: 10px;
+    }
+    
+    .neurons-container {
+        gap: 6px;
+    }
+    
+    .neuron {
+        width: 40px;
+        height: 40px;
+        font-size: 0.7em;
+    }
+    
+    .layer-note {
+        font-size: 0.8em;
+    }
+    
+    .arrow-large {
+        font-size: 1.5em;
+        margin: 5px 0;
+    }
+    
+    .architecture-legend {
+        gap: 10px;
+    }
+    
+    .legend-item {
+        font-size: 0.85em;
+    }
+    
+    .legend-box {
+        width: 25px;
+        height: 25px;
+    }
+    
+    .formulas-section,
+    .dataflow-section,
+    .architecture-section {
+        padding: 15px;
+        margin: 15px 0;
+    }
+    
+    .formulas-section h3,
+    .dataflow-section h3,
+    .architecture-section h3 {
+        font-size: 1.2em;
+        margin-bottom: 15px;
+    }
+    
+    .formula-card {
+        padding: 15px;
+        margin: 12px 0;
+    }
+    
+    .formula-title {
+        font-size: 1em;
+        margin-bottom: 10px;
+    }
+    
+    .formula-content {
+        padding: 10px;
+        font-size: 0.9em;
+        line-height: 1.6;
+    }
+    
+    .formula-where {
+        font-size: 0.85em;
+        margin-top: 10px;
+    }
+    
+    .dataflow-diagram {
+        padding: 15px;
+        gap: 12px;
+    }
+    
+    .flow-step {
+        padding: 15px;
+        min-width: 100%;
+    }
+    
+    .step-number {
+        width: 25px;
+        height: 25px;
+        font-size: 1em;
+        top: -12px;
+    }
+    
+    .step-content {
+        font-size: 0.9em;
+        margin-top: 8px;
+    }
+    
+    .flow-arrow {
+        font-size: 1.5em;
+        margin: 5px 0;
+    }
+    
+    .dataflow-note {
+        padding: 12px;
+        font-size: 0.85em;
+    }
+    
+    .info-grid {
+        gap: 15px;
+    }
+    
+    .info-card {
+        padding: 15px;
+    }
+    
+    .info-card h4 {
+        font-size: 1em;
+    }
+    
+    .input-info {
+        padding: 12px;
+        font-size: 0.85em;
+    }
+    
+    .code-selector select {
+        padding: 8px;
+        font-size: 0.9em;
+    }
+    
+    .progress-bar {
+        height: 20px;
+    }
+    
+    .progress-fill {
+        font-size: 0.85em;
+    }
+}
+
+/* Extra Small Mobile (max-width: 360px) */
+@media (max-width: 360px) {
+    .header h1 {
+        font-size: 1.2em;
+    }
+    
+    .header p {
+        font-size: 0.85em;
+    }
+    
+    .nav-tab {
+        padding: 10px;
+        font-size: 0.85em;
+    }
+    
+    .section h2 {
+        font-size: 1.2em;
+    }
+    
+    .btn {
+        padding: 8px 12px;
+        font-size: 0.85em;
+    }
+    
+    .output-display,
+    .code-display {
+        font-size: 0.75em;
+        padding: 12px;
+    }
+    
+    .input-editor {
+        font-size: 0.75em;
+        padding: 10px;
+    }
+    
+    .big-number {
+        font-size: 1.8em;
+    }
+    
+    .neuron {
+        width: 35px;
+        height: 35px;
+        font-size: 0.65em;
+    }
+}
+
+/* Landscape Orientation for Mobile */
+@media (max-width: 768px) and (orientation: landscape) {
+    .header {
+        padding: 15px 20px;
+    }
+    
+    .header h1 {
+        font-size: 1.5em;
+    }
+    
+    .content {
+        padding: 15px;
+    }
+    
+    .output-display,
+    .code-display {
+        max-height: 300px;
+    }
+    
+    .input-editor {
+        min-height: 200px;
+    }
+}
+
+/* Print Styles */
+@media print {
+    body {
+        background: white;
+        padding: 0;
+    }
+    
+    .container {
+        box-shadow: none;
+        border-radius: 0;
+    }
+    
+    .header {
+        background: white;
+        color: black;
+    }
+    
+    .nav-tabs {
+        display: none;
+    }
+    
+    .tab-content {
+        display: block !important;
+    }
+    
+    .btn {
+        display: none;
+    }
+    
+    .output-display,
+    .code-display {
+        max-height: none;
+        overflow: visible;
     }
 }
 
